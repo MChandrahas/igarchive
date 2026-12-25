@@ -150,14 +150,22 @@ function openModal(post) {
 function renderModal() {
   const post = modalPost, many = post.media.length > 1;
   // Stitched carousel: items laid edge-to-edge in a scroll-snap strip, so
-  // multi-part panoramas line up and swiping scrolls smoothly.
-  modal.querySelector(".media-slot").innerHTML = `<div class="strip">${post.media.map((m, i) =>
+  // multi-part panoramas line up and swiping scrolls smoothly. Like Instagram, the
+  // window takes the first item's shape (--ar) and shows one item at a time.
+  const { width, height } = post.media[0] || {};
+  modal.querySelector(".media-slot").innerHTML = `<div class="strip" style="--ar:${width / height || 1}">${post.media.map((m, i) =>
     m.kind === "video"
       ? `<video src="${esc(m.local_path)}" controls loop ${!many && i === 0 ? "autoplay" : ""}
            ${m.thumbnail_local_path ? `poster="${esc(m.thumbnail_local_path)}"` : ""}></video>`
       : `<img src="${esc(m.local_path)}" alt="${esc(altFor(post))} (${i + 1}/${post.media.length})">`
   ).join("")}</div>`;
   const strip = modal.querySelector(".strip");
+  // Recorded sizes can describe a different crop than the saved file (KE-033): trust the file.
+  const first = strip.firstElementChild;
+  const fit = () => strip.style.setProperty("--ar",
+    (first.naturalWidth || first.videoWidth) / (first.naturalHeight || first.videoHeight) || 1);
+  first?.addEventListener("load", fit);
+  first?.addEventListener("loadedmetadata", fit);
   strip.addEventListener("scroll", () => requestAnimationFrame(() => {
     const kids = [...strip.children];
     const center = strip.scrollLeft + strip.clientWidth / 2;

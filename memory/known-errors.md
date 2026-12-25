@@ -144,6 +144,11 @@ After 199 mobile requests in 30 minutes it calls `time.sleep` until the window c
 is right for the account, but the app looked frozen and Stop did nothing.
 **Handle:** `Throttle.pace` swaps in a sleep that shows a message and ends on Stop. Keep the limit.
 
+### 🟡 KE-033 — A recorded `width`/`height` can describe a different crop than the file
+Older archives recorded the post's original size while Instagram served another crop (31 of
+174 files in one real archive). The post window takes its shape from the loaded file; the
+recorded size is only the first guess, so the window doesn't jump.
+
 ---
 
 ## Music (the fragile feature — expect breakage here first)

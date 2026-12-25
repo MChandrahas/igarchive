@@ -1,10 +1,10 @@
 /* Plain CSS, no build step, system fonts — the archive must open in 10 years.
-   Hand-built to match Instagram's dark web UI (2026): black canvas, icon rail,
+   Hand-built to match Instagram's dark web UI (2026): near-black canvas, icon rail,
    4-col portrait grid, icon tabs, split post modal, story player. No copied assets. */
 :root {
   color-scheme: dark;
   font-family: -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --bg: #000; --panel: #000; --fg: #f5f5f5; --muted: #a8a8a8;
+  --bg: #0c1014; --fg: #f5f5f5; --muted: #a8a8a8;
   --line: #262626; --accent: #0095f6; --rail-w: 76px;
 }
 * { box-sizing: border-box; }
@@ -105,17 +105,20 @@ main { flex: 1; margin-left: var(--rail-w); max-width: 975px; padding: 2rem 1.25
 
 /* post modal */
 /* Whatever the box leaves beside the 420px meta pane (+ borders); any wider gets clipped */
-.modal-box { --media-max: calc(min(1200px, 94vw) - 424px);
+.modal-box { --media-max: calc(min(1200px, 94vw) - 424px); --media-max-h: calc(92vh - 2px);
   display: flex; background: var(--bg); border: 1px solid var(--line);
   border-radius: 4px; overflow: hidden; max-width: min(1200px, 94vw); max-height: 92vh; }
 .media-pane { position: relative; display: flex; align-items: center; background: #000;
   min-width: 0; overflow: hidden; }  /* clip the strip; never paint over the meta pane */
-.media-slot { max-width: var(--media-max); }
-.strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+/* Biggest box of the first item's shape (--ar, set in app.js) that fits both limits */
+.media-slot { min-width: 0; }  /* may shrink when a scrollbar takes some of the width */
+.strip { width: min(var(--media-max), var(--media-max-h) * var(--ar)); max-width: 100%;
+  aspect-ratio: var(--ar); display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
-/* Edge-to-edge, natural width: consecutive panorama parts stitch seamlessly */
-.strip > img, .strip > video { max-height: 92vh; max-width: var(--media-max); display: block;
+/* One item per window, edge-to-edge: consecutive panorama parts stitch seamlessly.
+   contain, not cover: an odd-shaped item is letterboxed, never cropped. */
+.strip > img, .strip > video { width: 100%; height: 100%; object-fit: contain; display: block;
   flex-shrink: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 .media-pane .nav { position: absolute; top: 50%; transform: translateY(-50%); }
 .media-pane .prev { left: .6rem; } .media-pane .next { right: .6rem; }
@@ -183,10 +186,9 @@ main { flex: 1; margin-left: var(--rail-w); max-width: 975px; padding: 2rem 1.25
   .grid { grid-template-columns: repeat(3, 1fr); }
   /* Stacked modal: the whole box scrolls; never clip the meta pane (it holds
      the caption, song bar, and comments — hiding it looks like a broken UI). */
-  .modal-box { flex-direction: column; overflow-y: auto; width: min(94vw, 500px); }
-  .media-slot { max-width: 100%; }
-  .strip > img, .strip > video { max-width: min(94vw, 500px); max-height: 60vh; }
-  .media-pane { flex-shrink: 0; }
+  .modal-box { --media-max: calc(min(94vw, 500px) - 2px); --media-max-h: 60vh;
+    flex-direction: column; overflow-y: auto; width: min(94vw, 500px); }
+  .media-pane { flex-shrink: 0; justify-content: center; }
   .meta-pane { width: auto; border-left: 0; border-top: 1px solid var(--line);
     flex-shrink: 0; }
   .mp-scroll { overflow: visible; flex: none; min-height: 0; }

@@ -49,7 +49,7 @@ function render() {
   const gaps = [];
   if (s.incomplete) gaps.push("interrupted run — incomplete");
   if (!o.comments) gaps.push("comments not captured");
-  if (!o.highlights) gaps.push("highlights not captured");
+  if (!o.highlights && !a.highlights.length) gaps.push("highlights not captured");
   if (s.audio_files_missing) gaps.push(`${s.audio_files_missing} song file(s) unavailable`);
 
   app.innerHTML = `
@@ -312,7 +312,8 @@ storyPauseBtn.addEventListener("click", () => setStoryPaused(!storyPaused));
 
 function renderHighlights(el) {
   const hls = ARCHIVE.highlights;
-  if (!ARCHIVE.capture_options.highlights)
+  // An older version could turn the option off on a resume: show whatever is saved.
+  if (!hls.length && !ARCHIVE.capture_options.highlights)
     { el.innerHTML = `<p class="not-captured">Highlights were not captured in this snapshot</p>`; return; }
   if (!hls.length) { el.innerHTML = ""; return; }  // like the real page: no row at all
   el.innerHTML = `<div class="rings-wrap">

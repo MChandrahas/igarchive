@@ -7,28 +7,32 @@ Resumable: skips items that already have a thumbnail; writes atomically per post
 
 from __future__ import annotations
 
-import os
 import sys
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import httpx
-import instaloader
+from instaloader import Post
+from instaloader.exceptions import (
+    BadResponseException,
+    InstaloaderException,
+    QueryReturnedBadRequestException,
+    QueryReturnedNotFoundException,
+)
 
-from igarchive.fetcher import Throttle, opt
+from igarchive.backfill import write_atomic
+from igarchive.fetcher import FatalFetchError, Throttle
 from igarchive.media import download
+from igarchive.mobile import media_files, post_info
 from igarchive.schema import Archive
 from igarchive.session import load_saved
 
 
-def write_atomic(path: Path, archive: Archive) -> None:
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(archive.model_dump_json(indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit("Usage: backfill_covers.py <username>")
     username = sys.argv[1]
     archives_root = Path("archives")
     archive_dir = archives_root / username
@@ -39,38 +43,37 @@ def main() -> None:
     if loader is None:
         sys.exit("No valid session — import one in the app first.")
 
-    throttle = Throttle()
+    throttle = Throttle(on_pause=lambda msg: print(msg) if msg else None)
+    throttle.pace(loader.context)
     updated = 0
     with httpx.Client(timeout=60, follow_redirects=True) as client:
         for p in archive.posts:
-            videos = [(i, m) for i, m in enumerate(p.media, start=1)
-                      if m.kind == "video" and not m.thumbnail_local_path]
+            videos = [
+                (i, m)
+                for i, m in enumerate(p.media, start=1)
+                if m.kind == "video" and not m.thumbnail_local_path
+            ]
             if not videos:
                 continue
             try:
-                post = throttle.call(
-                    lambda sc=p.shortcode: instaloader.Post.from_shortcode(loader.context, sc)
-                )
-            except instaloader.exceptions.InstaloaderException as e:
+                mediaid = Post.shortcode_to_mediaid(p.shortcode)
+                files = media_files(throttle.call(partial(post_info, loader.context, mediaid)))
+            except (
+                BadResponseException,
+                QueryReturnedBadRequestException,
+                QueryReturnedNotFoundException,
+            ) as e:
                 print(f"{p.shortcode}: unavailable on Instagram ({type(e).__name__}) — skipped")
                 continue
-            covers: dict[int, str | None] = {}
-            if post.typename == "GraphSidecar":
-                nodes = throttle.call(lambda po=post: list(po.get_sidecar_nodes()))
-                covers = {i: (n.display_url if n.is_video else None)
-                          for i, n in enumerate(nodes, start=1)}
-            else:
-                covers = {1: opt(lambda po=post: po.url)}
             for i, m in videos:
-                cover_url = covers.get(i)
+                cover_url = files[i - 1].cover_url if i <= len(files) else None
                 if not cover_url:
                     print(f"{p.shortcode}[{i}]: no cover in metadata")
                     continue
                 rel = f"media/{p.shortcode}/{i:03d}_cover.jpg"
                 try:
-                    throttle.call(lambda u=cover_url, r=rel: download(
-                        client, u, archive_dir / r, None))
-                except Exception:  # noqa: BLE001 — cover is a nice-to-have
+                    throttle.call(partial(download, client, cover_url, archive_dir / rel, None))
+                except httpx.HTTPError:  # a cover is a nice-to-have
                     print(f"{p.shortcode}[{i}]: cover download failed")
                     continue
                 m.thumbnail_local_path = rel
@@ -82,4 +85,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (FatalFetchError, InstaloaderException) as e:
+        sys.exit(str(e))

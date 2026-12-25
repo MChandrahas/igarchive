@@ -60,6 +60,7 @@ def extract_audio(mp4: Path, m4a: Path) -> bool:
     result = subprocess.run(
         [ffmpeg, "-i", str(mp4), "-vn", "-acodec", "copy", "-y", str(m4a)],
         capture_output=True,
+        check=False,  # a video without sound fails here, and that's fine
     )
     if result.returncode != 0 or not m4a.exists():
         log.warning(

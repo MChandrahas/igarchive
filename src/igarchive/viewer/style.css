@@ -104,16 +104,18 @@ main { flex: 1; margin-left: var(--rail-w); max-width: 975px; padding: 2rem 1.25
 .nav.prev::before, .ring-nav.prev::before { transform: rotate(135deg) translate(-1px, 1px); }
 
 /* post modal */
-.modal-box { display: flex; background: var(--bg); border: 1px solid var(--line);
+/* Whatever the box leaves beside the 420px meta pane (+ borders); any wider gets clipped */
+.modal-box { --media-max: calc(min(1200px, 94vw) - 424px);
+  display: flex; background: var(--bg); border: 1px solid var(--line);
   border-radius: 4px; overflow: hidden; max-width: min(1200px, 94vw); max-height: 92vh; }
 .media-pane { position: relative; display: flex; align-items: center; background: #000;
   min-width: 0; overflow: hidden; }  /* clip the strip; never paint over the meta pane */
-.media-slot { max-width: 62vw; }
+.media-slot { max-width: var(--media-max); }
 .strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
 /* Edge-to-edge, natural width: consecutive panorama parts stitch seamlessly */
-.strip > img, .strip > video { max-height: 92vh; max-width: 62vw; display: block;
+.strip > img, .strip > video { max-height: 92vh; max-width: var(--media-max); display: block;
   flex-shrink: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 .media-pane .nav { position: absolute; top: 50%; transform: translateY(-50%); }
 .media-pane .prev { left: .6rem; } .media-pane .next { right: .6rem; }

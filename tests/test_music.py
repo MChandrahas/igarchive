@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from igarchive.music import extract_from_post, extract_music
+from igarchive.music import extract_music
 
 REEL_SHAPE: dict[str, Any] = {
     "clips_metadata": {
@@ -93,32 +93,6 @@ def test_no_music_returns_none() -> None:
 def test_no_music_reel_returns_none() -> None:
     # clips_metadata exists on every reel; its presence alone is not music.
     assert extract_music({"clips_metadata": {"music_info": None, "audio_type": None}}) is None
-
-
-class _FakePost:
-    """Mimics the two raw structs a Post exposes — no network, no instaloader."""
-
-    def __init__(self, full: dict[str, Any], iphone: dict[str, Any] | None) -> None:
-        self._full_metadata = full
-        self._iphone = iphone
-
-    @property
-    def _iphone_struct(self) -> dict[str, Any]:
-        if self._iphone is None:
-            raise RuntimeError("iphone api unavailable")
-        return self._iphone
-
-
-def test_falls_back_to_iphone_struct_when_graphql_is_bare() -> None:
-    # KE-025: the PR-2706 graphql shape has no music; the v1 struct still does.
-    post = _FakePost(full={"shortcode": "x", "is_video": True}, iphone=REEL_SHAPE)
-    m = extract_from_post(post)
-    assert m is not None and m.title == "Holocene"
-
-
-def test_iphone_struct_failure_is_a_gap_not_a_crash() -> None:
-    post = _FakePost(full={"shortcode": "x"}, iphone=None)
-    assert extract_from_post(post) is None
 
 
 def test_shape_shift_never_raises() -> None:

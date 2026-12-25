@@ -124,6 +124,8 @@ project); proxy pools and paid scraping APIs (complexity and cost for a personal
 ## D-006 — Isolate the music extraction in exactly one function
 
 **Decision:** All raw-metadata access lives in `music.py`. Nowhere else.
+*(2026-12-25: `mobile.py` joined it, for the mobile API's post, highlight and comment
+responses — KE-028. Same rule: raw dicts stay inside these two modules.)*
 
 **Why:** Reaching into `post._full_metadata` is a documented-but-unofficial path (see
 D-002). It is **the most likely thing in the codebase to break** when Instagram

@@ -8,11 +8,14 @@ Cookie values are never logged.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote
 
 import instaloader
 import structlog
@@ -55,33 +58,48 @@ def _firefox_cookies() -> dict[str, str]:
             "Couldn't find Firefox cookies. Log into Instagram in Firefox first, "
             f"or paste your sessionid cookie instead. Paths tried: {tried}"
         )
-    # Copy first — the DB is locked while Firefox runs.
-    with tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False) as tmp:
-        shutil.copyfile(candidates[0], tmp.name)
-        con = sqlite3.connect(tmp.name)
-        try:
+    for db in candidates:  # most recently used profile first
+        cookies = _read_cookie_db(db)
+        if "sessionid" in cookies:
+            return cookies
+    raise SessionError(
+        "Firefox has no active Instagram login. "
+        "Log into Instagram in Firefox (use a burner account), then re-import."
+    )
+
+
+def _read_cookie_db(db: Path) -> dict[str, str]:
+    # Copy first — the DB is locked while Firefox runs. The -wal file comes along because
+    # Firefox writes there first: without it a login from the last few minutes is missing.
+    with tempfile.TemporaryDirectory() as tmp:  # removed afterwards; it holds live cookies
+        copy = Path(tmp) / db.name
+        shutil.copyfile(db, copy)
+        wal = db.with_name(db.name + "-wal")
+        if wal.exists():
+            shutil.copyfile(wal, copy.with_name(wal.name))
+        with closing(sqlite3.connect(copy)) as con:
             rows = con.execute(
                 "SELECT name, value FROM moz_cookies WHERE host LIKE '%instagram.com'"
             ).fetchall()
-        finally:
-            con.close()
-    cookies = {name: value for name, value in rows}
-    if "sessionid" not in cookies:
-        raise SessionError(
-            "Firefox has Instagram cookies but no active login. "
-            "Log into Instagram in Firefox (use a burner account), then re-import."
-        )
-    return cookies
+    return dict(rows)
 
 
 def _validate(loader: instaloader.Instaloader) -> str:
-    username = loader.test_login()
+    try:
+        username = loader.test_login()
+    except instaloader.exceptions.LoginRequiredException:  # redirected to the login page
+        username = None
     if not username:
+        if loader.context.error_log:  # the check itself failed, which says nothing about the login
+            raise SessionError(
+                f"Couldn't check that session with Instagram — try again in a few minutes. "
+                f"({loader.context.error_log[-1]})"
+            )
         raise SessionError(
             "That session isn't logged in. Log into Instagram in your browser "
             "(use a burner account, never your main), then re-import."
         )
-    loader.context.username = username  # type: ignore[assignment]
+    loader.context.username = username
     return username
 
 
@@ -110,8 +128,9 @@ def parse_pasted_cookies(pasted: str) -> dict[str, str]:
     A lone sessionid sometimes works, but graphql endpoints 403 without the full
     jar (csrftoken, ds_user_id, mid) — pasting all of document.cookie is safer.
     """
+    pasted = re.sub(r"^\s*cookie:", "", pasted, flags=re.IGNORECASE)  # copied with its name
     if "=" not in pasted:
-        return {"sessionid": pasted.strip()}
+        pasted = f"sessionid={pasted.strip()}"
     cookies: dict[str, str] = {}
     for part in pasted.split(";"):
         name, _, value = part.strip().partition("=")
@@ -122,6 +141,8 @@ def parse_pasted_cookies(pasted: str) -> dict[str, str]:
             "No sessionid in the pasted cookies. Copy the sessionid cookie value — or the "
             "whole cookie string — from a browser that's logged into Instagram."
         )
+    # Instaloader reads the user from ds_user_id, which is also the first part of sessionid.
+    cookies.setdefault("ds_user_id", unquote(cookies["sessionid"]).split(":")[0])
     return cookies
 
 

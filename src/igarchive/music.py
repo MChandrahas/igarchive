@@ -78,7 +78,7 @@ def _first(block: dict[str, Any], field: str) -> str | None:
 def extract_music(raw: dict[str, Any]) -> ExtractedMusic | None:
     """Return music info from a post's raw metadata dict, or None if the post has none.
 
-    The sole public surface of this module. Never raises.
+    `raw` comes from mobile.post_info. The sole public surface of this module. Never raises.
     """
     for path in CANDIDATE_PATHS:
         block = _dig(raw, path)
@@ -110,44 +110,4 @@ def extract_music(raw: dict[str, Any]) -> ExtractedMusic | None:
             parent = _dig(raw, path[:-1])
             if isinstance(parent, dict) and parent:
                 log.warning("music_shape_shifted", probed="/".join(path))
-    return None
-
-
-def extract_from_post(post: Any) -> ExtractedMusic | None:
-    """Fetch a Post's raw metadata and extract music. Part of the quarantine —
-    callers wrap this in the network throttle (the first access may hit the API;
-    Instaloader caches it afterwards).
-
-    Probes the web graphql metadata first, then the mobile (v1) API struct — since
-    PR-2706's converted graphql shape carries no music at all, the v1 struct is
-    currently the only live source (KE-025 update).
-    """
-    music = extract_music(post._full_metadata)
-    if music is not None:
-        return music
-    try:
-        return extract_music(post._iphone_struct)
-    except Exception:  # noqa: BLE001 — unofficial path; a miss is a gap, never a crash (KE-007)
-        log.debug("iphone_struct_unavailable")
-        return None
-
-
-def dimensions_from_post(post: Any) -> tuple[int, int] | None:
-    """(width, height) from the raw metadata, or None if the shape changed.
-
-    Quarantined here with the rest of the raw-dict access (D-006) — Instaloader's
-    public Post API doesn't expose dimensions.
-    """
-    dims = _dig(post._full_metadata, ("dimensions",))
-    if isinstance(dims, dict):
-        w, h = dims.get("width"), dims.get("height")
-        if isinstance(w, int) and isinstance(h, int):
-            return w, h
-    try:  # v1 fallback — the PR-2706 graphql shape has no dimensions either
-        s = post._iphone_struct
-        w, h = s.get("original_width"), s.get("original_height")
-        if isinstance(w, int) and isinstance(h, int):
-            return w, h
-    except Exception:  # noqa: BLE001 — same doctrine as above
-        pass
     return None

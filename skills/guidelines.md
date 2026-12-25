@@ -101,14 +101,14 @@ The wrapper is responsible for, in this order:
 ```python
 # The shape. Do not duplicate this logic anywhere else.
 async def request(self, fn: Callable[[], T]) -> T:
-    await self._throttle()          # jittered sleep + ceiling check
+    await self._throttle()  # jittered sleep + ceiling check
     for attempt in range(MAX_RETRIES):
         try:
             return fn()
         except TooManyRequests:
             await self._backoff(attempt)
         except Unauthorized as e:
-            raise SessionExpired(...) from e   # fatal, never retried
+            raise SessionExpired(...) from e  # fatal, never retried
     raise RateLimitExhausted(...)
 ```
 
@@ -123,7 +123,7 @@ async with client.stream("GET", url) as r:
     with dest.open("wb") as f:
         async for chunk in r.aiter_bytes():
             f.write(chunk)
-os.utime(dest, (taken_at_ts, taken_at_ts))   # restore mtime — KE-004 adjacent
+os.utime(dest, (taken_at_ts, taken_at_ts))  # restore mtime — KE-004 adjacent
 ```
 
 ```python
@@ -139,7 +139,7 @@ img.save(dest)
 best = max(display_resources, key=lambda r: r["config_width"] * r["config_height"])
 
 # WRONG — these arrays are not reliably sorted
-best = display_resources[-1]   # or [0]
+best = display_resources[-1]  # or [0]
 ```
 
 Assert the selected resolution meets expectations and log it. A 640px file where 1080px
@@ -169,8 +169,8 @@ break when Instagram changes (KE-007), and containing it means a break is a one-
 
 ```python
 CANDIDATE_PATHS = [
-    ("clips_metadata", "music_info", "music_asset_info"),   # reels
-    ("music_info", "music_asset_info"),                     # photo + sticker
+    ("clips_metadata", "music_info", "music_asset_info"),  # reels
+    ("music_info", "music_asset_info"),  # photo + sticker
     # add new paths here as Instagram shifts; never remove old ones
 ]
 ```

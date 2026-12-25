@@ -53,7 +53,7 @@ To run from source instead (any OS), see [Developer setup](#developer-setup-runn
    see [Session import](#1-session).)
 3. **Type a public profile's username** (just the handle, not a URL), pick options, click
    **Download profile**.
-4. When it finishes, the archive appears under **Archives** — click it to browse offline.
+4. The archive appears under **Archives** — click it to browse offline.
 5. **Click "Quit igarchive"** when done. Closing only the browser leaves the server
    running in the background (visible in Task Manager) — Quit stops it completely.
 
@@ -93,18 +93,14 @@ creator's cover image), captions, likes, view counts, timestamps, highlights, so
 title/artist, and — where obtainable — the audio file and the creator's snippet timing.
 Comments only when you tick the box.
 
-> **Music is recovered in a second, automatic pass.** Instagram no longer includes song
-> info in the profile listing it returns during a crawl, so when the download finishes the
-> app automatically re-probes each music-bearing post and pulls the track — you'll briefly
-> see *"Recovering audio…"* after the post bar reaches 100%. No action needed; it's the
-> same [`backfill_music`](#maintenance-scripts-music-covers) step, run for you. If that pass
-> is interrupted (e.g. a 403), the archive is still complete and you can re-run it by hand.
+Song info is captured during the download. Archives made with an older build may lack it;
+[`backfill_music`](#maintenance-scripts-music-covers) fills it in.
 
 ### 4. Resumability (important)
 
 Every run is **resumable**. The tool deliberately stops itself after **800 requests** in
 one session to protect the account, and it may be interrupted by rate-limiting or a ban.
-When that happens it stops cleanly — just click **Download profile** for the same username
+**Stop** does the same at any point. It always stops cleanly — just click **Download profile** for the same username
 again and it continues where it left off. **Nothing re-downloads.**
 
 - Progress lives in `archives/<username>/progress.json`.
@@ -188,12 +184,9 @@ post.
 .venv/Scripts/python.exe scripts/backfill_covers.py <username>
 ```
 
-When to use them: the app **runs `backfill_music` automatically after every completed
-download** (see [What gets captured](#3-what-gets-captured)), so you normally never call it
-by hand — do so only to retry after that auto pass was interrupted (e.g. a 403), or to
-catch up an archive downloaded with an older build. `backfill_covers` is manual-only: reel
-covers *are* captured during a normal download, so run it just to fill gaps in older
-archives. Both need a valid session (import one in the app first).
+When to use them: normal downloads capture both songs and reel covers, so these are only
+for filling gaps in archives made with an older build. Both need a valid session (import
+one in the app first).
 
 ---
 
@@ -207,9 +200,6 @@ when running from source).
 # Create the venv with the real interpreter, then use .venv\Scripts\python.exe for everything.
 python -m venv .venv
 .venv\Scripts\pip install -e ".[dev]"
-
-# Reinstall the patched Instaloader (see Future-proofing — a plain reinstall breaks fetching):
-.venv\Scripts\pip install --force-reinstall --no-deps "git+https://github.com/instaloader/instaloader.git@refs/pull/2706/head"
 
 # Run in dev (browser opens automatically)
 .venv\Scripts\python -m igarchive.launcher --dev
@@ -247,8 +237,8 @@ changes shape, it fails first, on purpose.
 Produces `dist/igarchive.exe` (~112 MB, single file, ffmpeg + viewer bundled). Copy it
 next to an `archives/` folder to run.
 
-> The exe **freezes in whatever Instaloader is installed** — including the PR patch. When
-> Instaloader ships the official fix (see below), reinstall it and rebuild to pick it up.
+> The exe **freezes in whatever Instaloader is installed**, so an old exe stops working when
+> Instagram changes. Update Instaloader (see below) and rebuild to fix it.
 
 ---
 
@@ -258,12 +248,14 @@ next to an `archives/` folder to run.
 |---|---|
 | **Stuck on "Loading archive…"** | Stale cached JS, or a viewer error. Hard-refresh (**Ctrl+Shift+R**). The page now shows the actual error instead of hanging; if it names a file/line, report it. |
 | **Viewer shows old data** (missing highlights/songs after an update) | Cached `profile.json`. Hard-refresh once. The server now sends no-cache headers, so plain refreshes work afterward. |
+| **"That session isn't logged in" although you are** | The build is too old for today's Instagram. Update Instaloader and rebuild, or get the newest exe. See [Future-proofing](#future-proofing-when-instagram-breaks-it). |
 | **"Instagram blocked the request (403)"** | Bot-wall, not a dead session. Re-import the **full** cookie jar; wait a few hours; and check for an Instaloader update. See [Future-proofing](#future-proofing-when-instagram-breaks-it). |
 | **"Your session expired — re-import it"** | A real 401. Log into Instagram in your browser again and re-import. Never a password. |
 | **Download bar stuck at 100%** | Not stuck — it's downloading highlights (the bar only tracks posts). Large highlights take minutes at the safe request rate. |
+| **"Pacing requests to protect the account"** | Normal. Instagram's mobile API allows about 200 requests per half hour, so a bigger profile pauses and then carries on by itself. Leave it running, or press Stop and resume later. |
 | **Run crashed mid-way** | Completed posts are safe. The UI shows FAILED with the reason; just download the same profile again to resume. |
 | **Reel shows a black/blank tile** | Its cover wasn't captured (e.g. a since-deleted post). Run `backfill_covers.py`, or it falls back to the video's first frame in a real browser. |
-| **Song/cover missing on some posts** | Downloads auto-run the music recovery pass; if it was interrupted (403/ban) some posts stay music-less. Re-run `backfill_music.py` once the account is usable again. Original-audio reels/older shapes may lack timing, and deleted posts can't be re-fetched. |
+| **Song/cover missing on some posts** | Run `backfill_music.py` on archives made with an older build. Original-audio reels/older shapes may lack timing, and deleted posts can't be re-fetched. |
 | **App still in Task Manager after closing** | You closed the browser, not the app. Use the **Quit igarchive** button on the control page. |
 | **SmartScreen blocks the exe** | Expected for an unsigned self-built exe: *More info → Run anyway.* |
 | **`python` not found / opens Microsoft Store** | The Store alias. Use `.venv\Scripts\python.exe`, or disable the alias in Settings → Apps → Advanced app settings → App execution aliases. |
@@ -271,7 +263,7 @@ next to an `archives/` folder to run.
 **Deeper debugging:** the server logs every download (with selected resolution) and every
 music-path match to the console. A `music_shape_shifted` warning is the early signal that
 Instagram changed its response shape (see below). `memory/known-errors.md` documents every
-known trap in detail (KE-001 … KE-026).
+known trap in detail (KE-001 … KE-032).
 
 ---
 
@@ -283,10 +275,13 @@ likely thing to break. Symptoms: `403 Forbidden on graphql/query`, or
 `Fetching Post metadata failed`, on downloads that used to work — even though your session
 is valid.
 
-**Current state (as of this build):** a fix for the mid-2026 breakage is in Instaloader
-**PR #2706**, not yet in a released version, so this build installs it directly from the
-PR. That's why the dev-setup reinstall command points at
-`refs/pull/2706/head` and why a plain `pip install instaloader` will re-break fetching.
+**Current state (December 2026):** the released Instaloader 4.16.1 works, so a plain
+`pip install` is all you need. Don't install Instaloader from pull request #2706, as this
+README used to say: that build can no longer log in.
+
+Highlights, comments and per-post details come from Instagram's mobile API through
+`src/igarchive/mobile.py`, because Instagram retired the web queries Instaloader uses for
+highlights.
 
 **When it breaks again:**
 
@@ -298,7 +293,7 @@ PR. That's why the dev-setup reinstall command points at
 2. **Retest** with the diagnostic pattern: confirm your session is valid *and* that a
    simple anonymous fetch works. If even `instaloader.Profile.from_username(ctx, "instagram")`
    returns 403, it's the library/API, not your account.
-3. If a fix exists only as an unmerged PR, install it by ref (as the current build does):
+3. If a fix exists only as an unmerged PR, install it by ref and go back to the release once it ships — PR builds stop working too:
    ```bash
    .venv\Scripts\pip install --force-reinstall --no-deps "git+https://github.com/instaloader/instaloader.git@refs/pull/<NUMBER>/head"
    ```
@@ -308,7 +303,7 @@ PR. That's why the dev-setup reinstall command points at
 **Music/metadata shape shifts** are contained to `src/igarchive/music.py` by design. If
 songs stop being detected, the log prints `music_shape_shifted`; add the new candidate
 path to `CANDIDATE_PATHS` there — a one-file fix. All raw-metadata access is quarantined
-in that module for exactly this reason.
+in that module and `mobile.py` for exactly this reason.
 
 **The archives you already have are never at risk** from any of this. Instagram breaking
 the scraper only affects *new* downloads; existing `profile.json` + `media/` keep working
@@ -325,7 +320,7 @@ hard contract is what makes archives outlive the tool.
 - `CLAUDE.md` — architecture map, module responsibilities, hard constraints.
 - `docs/project-overview.md` — personas, features, the "music problem", success metrics.
 - `memory/decisions.md` — why the architecture is the way it is (read before changing it).
-- `memory/known-errors.md` — every known trap and gotcha, with fixes (KE-001 … KE-026).
+- `memory/known-errors.md` — every known trap and gotcha, with fixes (KE-001 … KE-032).
 - `skills/guidelines.md` — coding standards and the contract discipline.
 
 **Hard rules** (violating any is a bug, not a preference): local-only (`127.0.0.1`); never

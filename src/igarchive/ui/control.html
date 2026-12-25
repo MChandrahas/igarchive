@@ -77,10 +77,11 @@ session from your main account.</p>
 
 <script>
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const api = (path, body) => fetch(path, body ? {
   method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
 } : {}).then(async r => {
-  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 });
 
@@ -117,16 +118,16 @@ $("start").onclick = async () => {
     await api("/api/download", {
       username, comments: $("comments").checked, highlights: $("highlights").checked
     });
-  } catch (e) { $("job").innerHTML = `<div class="err">${e.message}</div>`; }
+  } catch (e) { $("job").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
-$("cancel").onclick = () => api("/api/cancel");
+$("cancel").onclick = () => api("/api/cancel", {});  // a body makes it a POST
 
 $("quit").onclick = async () => {
   try {
-    await api("/api/quit");
+    await api("/api/quit", {});
     document.body.innerHTML =
       "<h1>igarchive stopped</h1><p>You can close this tab. Double-click igarchive to start again.</p>";
-  } catch (e) { $("quit-msg").innerHTML = `<div class="err">${e.message}</div>`; }
+  } catch (e) { $("quit-msg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
 
 async function poll() {
@@ -145,7 +146,7 @@ async function poll() {
         <div>@${j.username} — <strong>${j.state}</strong>
           ${j.total ? ` · ${j.done}/${j.total} posts (${pct}%)` : ""}</div>
         ${j.total ? `<progress max="${j.total}" value="${j.done}"></progress>` : ""}
-        <div id="pause">${j.message || ""}</div>`;
+        <div id="pause">${esc(j.message)}</div>`;
     }
   } catch { /* server briefly busy; try again next tick */ }
   setTimeout(poll, 1500);

@@ -104,6 +104,46 @@ the user's perspective.
 `except Exception` that sets FAILED with a user-facing message and logs the traceback. A stuck
 progress bar now always has a state transition explaining it.
 
+### 🔴 KE-027 — An old Instaloader fails as "That session isn't logged in" (observed 2026-12-25)
+The build from PR #2706 (July 2026), which the README used to tell people to force-install and
+which the v0.1.x exes contain, can no longer check a login: `test_login()` returns `None` for a
+perfectly good session. Released 4.16.1 works.
+**Handle:** depend on the release (`instaloader>=4.16.1`), never on a PR ref. This supersedes the
+install advice in KE-025. When imports fail for everyone, suspect the library before the cookies.
+
+### 🔴 KE-028 — Instaloader's highlight queries are retired (observed 2026-12-25)
+`get_highlights()` gets an HTML page instead of JSON, so every run that reached the highlights
+ended as "Connection problem". The upstream fix (instaloader PR #2801) is unreleased.
+**Handle:** `mobile.py` uses the mobile API (`highlights_tray`, `reels_media`). It also gives real
+dimensions and durations, and pages past 100 highlights. `media/<id>/info/` likewise returns a
+post's music, play count and duration in one request, so the crawl captures music itself and no
+longer needs the automatic backfill pass described in KE-025.
+
+### 🔴 KE-029 — Instaloader disguises 429 and 401
+With `max_connection_attempts=1` it re-raises every HTTP error as a plain `ConnectionException`;
+the 429 survives only as `__cause__`. Our backoff and "session expired" handling never fired for
+API calls. Instagram also words some rate limits as `401 … Please wait a few minutes`. A
+logged-out redirect is an `AbortDownloadException`, which isn't an `InstaloaderException` at all.
+**Handle:** `Throttle.call` maps all of these. Match on `403 Forbidden`, not `403`: the message
+contains the URL, and media IDs contain any digits.
+
+### 🔴 KE-030 — Paying per item instead of per request makes big jobs unfinishable
+The request budget was charged for every post listed and every comment read, though a page of them
+is one request. A resume with 800 posts already saved spent its whole budget skipping them, on
+every run. Wrapping Instaloader's generators had a second trap: a generator that raises is dead,
+so the retry saw `StopIteration` and silently cut the list short.
+**Handle:** `Throttle.iter` charges only for page fetches; `Throttle.pages` makes each page its
+own retryable call.
+
+### 🟠 KE-031 — A running Firefox keeps new cookies in `cookies.sqlite-wal`
+Copying only `cookies.sqlite` misses a login from the last few minutes ("no active login").
+**Handle:** copy both files, into a temporary folder that is deleted afterwards.
+
+### 🟠 KE-032 — Instaloader's rate controller sleeps up to 30 minutes in silence
+After 199 mobile requests in 30 minutes it calls `time.sleep` until the window clears. The pacing
+is right for the account, but the app looked frozen and Stop did nothing.
+**Handle:** `Throttle.pace` swaps in a sleep that shows a message and ends on Stop. Keep the limit.
+
 ---
 
 ## Music (the fragile feature — expect breakage here first)

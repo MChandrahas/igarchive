@@ -1,6 +1,6 @@
 """Quality regression — the download path must be byte-identical (D-004, KE-013)."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -13,7 +13,7 @@ FIXTURE_BYTES = bytes(range(256)) * 512  # arbitrary binary payload; any re-enco
 def test_download_is_byte_identical(tmp_path: Path) -> None:
     transport = httpx.MockTransport(lambda req: httpx.Response(200, content=FIXTURE_BYTES))
     dest = tmp_path / "media" / "SC123" / "001.jpg"
-    taken = datetime(2026, 7, 8, 7, 14, tzinfo=timezone.utc)
+    taken = datetime(2026, 7, 8, 7, 14, tzinfo=UTC)
     with httpx.Client(transport=transport) as client:
         download(client, "https://scontent.example/x.jpg", dest, taken)
     assert dest.read_bytes() == FIXTURE_BYTES

@@ -81,6 +81,7 @@ fetcher, stop — you are breaking the design.
 | `fetcher.py` | Instaloader **library** calls, pagination, rate limiting, backoff | Shell out to the Instaloader CLI |
 | `media.py` | Streaming bytes to disk; ffmpeg audio extraction | Open, decode, or re-save any image or video |
 | `music.py` | Reaching into raw post metadata for song info | Leak raw-dict access into any other module |
+| `mobile.py` | Mobile API requests (post details, highlights, comments) and reading their raw dicts | Sleep, retry or loop over pages — `fetcher.py`'s Throttle does |
 | `progress.py` | `progress.json`; what's done, what's pending | Hold media in memory |
 | `normalizer.py` | Emitting `profile.json` against `schema.py` | Make network calls |
 | `schema.py` | Pydantic models; the single source of truth for the contract | Contain business logic |
